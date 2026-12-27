@@ -1,0 +1,33 @@
+{
+  "name": "Tatkal Helper — Mobile Booking Assistant",
+  "short_name": "Tatkal Helper",
+  "description": "Offline-ready mobile Tatkal booking companion with live IST countdowns, origin-date calculator, fare estimator, saved passenger copy cards, and pre-booking checklist.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#1d4ed8",
+  "lang": "en-IN",
+  "categories": ["travel", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

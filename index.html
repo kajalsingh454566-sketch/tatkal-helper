@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="description" content="Offline-ready mobile Tatkal booking assistant with live IST countdowns, origin-date calculator, fare estimator, saved passenger copy cards, and pre-booking checklist." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Tatkal Helper" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
+  <title>Tatkal Helper</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --surface: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-fg: #ffffff;
+      --accent: #d97706;
+      --success: #047857;
+      --warning: #b45309;
+      --error: #b91c1c;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --card: #111827;
+        --surface: #0f172a;
+        --border: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #0b1120;
+        --accent: #f59e0b;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --error: #f87171;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --surface: #0f172a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #0b1120;
+      --accent: #f59e0b;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 460px;
+      margin: 0 auto;
+      padding: calc(12px + env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card.highlight { border-color: var(--primary); }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #1d4ed8, #0f172a);
+      color: #fff; font-weight: 800; font-size: 18px; position: relative;
+    }
+    .brand-icon::after {
+      content: ""; width: 7px; height: 7px; border-radius: 99px;
+      background: #f59e0b; position: absolute; right: 6px; bottom: 6px;
+    }
+
+    .title { font-size: 16px; font-weight: 800; margin: 0; line-height: 1.2; }
+    .subtitle { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+
+    .clock-wrap { text-align: right; flex-shrink: 0; }
+    .clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .clock-date { font-size: 12px; color: var(--muted); }
+
+    .tabs {
+      display: flex; gap: 4px; padding: 4px; overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 1; min-width: fit-content; border: none; background: transparent;
+      color: var(--muted); font-size: 12px; font-weight: 700; padding: 9px 10px;
+      border-radius: 11px; cursor: pointer; white-space: nowrap; transition: all 0.15s ease;
+    }
+    .tab-btn.active { background: var(--primary); color: var(--primary-fg); }
+
+    .panel { display: none; flex-direction: column; gap: 12px; }
+    .panel.active { display: flex; }
+
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-start { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+
+    .h2 { font-size: 14px; font-weight: 800; margin: 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+    .countdown {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 32px; font-weight: 800; letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums; line-height: 1.1;
+    }
+
+    .badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); white-space: nowrap; flex-shrink: 0;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .pulse { animation: pulseDot 1.3s ease-in-out infinite; }
+
+    .progress-track {
+      width: 100%; height: 8px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 999px; background: var(--primary);
+      transition: width 0.4s ease;
+    }
+    .progress-fill.accent { background: var(--accent); }
+    .progress-fill.success { background: var(--success); }
+
+    .stack-sm { display: flex; flex-direction: column; gap: 6px; }
+    .stack-md { display: flex; flex-direction: column; gap: 10px; }
+    .stack-lg { display: flex; flex-direction: column; gap: 12px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      cursor: pointer; text-decoration: none; transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .btn-danger { color: var(--error); }
+    .btn-block { width: 100%; }
+    .btn-lg { padding: 12px 14px; font-size: 14px; border-radius: 14px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+
+    .toggle {
+      position: relative; width: 48px; height: 28px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); cursor: pointer;
+      flex-shrink: 0; padding: 0; transition: background 0.15s ease;
+    }
+    .toggle[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); }
+    .toggle-knob {
+      position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+      border-radius: 999px; background: var(--muted); transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .toggle[aria-pressed="true"] .toggle-knob { transform: translateX(20px); background: var(--primary-fg); }
+
+    label.field-label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="date"], select {
+      width: 100%; padding: 10px 12px; border-radius: 11px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 14px; font-family: inherit; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+
+    .pill {
+      padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 12px; font-weight: 700;
+      cursor: pointer; text-align: center;
+    }
+    .pill.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+
+    .mini-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px; font-size: 12px;
+    }
+    .notice {
+      border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.45;
+      border: 1px solid var(--border); background: var(--card); color: var(--muted);
+    }
+    .notice strong { color: var(--text); }
+    .notice-warn { border-color: var(--warning); color: var(--warning); background: var(--surface); }
+    .notice-err { border-color: var(--error); color: var(--error); background: var(--surface); }
+
+    .divider { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+
+    .pax-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .pax-name { font-size: 14px; font-weight: 800; }
+
+    .check-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 10px 12px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border); cursor: pointer;
+    }
+    .check-item input { margin-top: 2px; width: 17px; height: 17px; accent-color: var(--success); flex-shrink: 0; }
+    .check-item.done span { text-decoration: line-through; color: var(--muted); }
+
+    .rules-list { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .rules-list strong { color: var(--text); }
+
+    .status-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--muted);
+    }
+    .offline-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--success); }
+    .dot.off { background: var(--warning); }
+
+    .bottom-bar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: var(--card); border-top: 1px solid var(--border);
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      z-index: 40;
+    }
+    .bottom-inner {
+      max-width: 460px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom));
+      transform: translateX(-50%); background: var(--text); color: var(--bg);
+      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      z-index: 60; white-space: nowrap; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .hidden { display: none !important; }
+    .flex-1 { flex: 1; }
+    .min-w-0 { min-width: 0; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .theme-btn {
+      width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="card header">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">T</span>
+        <div class="min-w-0">
+          <h1 class="title truncate">Tatkal Helper</h1>
+          <p class="subtitle truncate">SSM ↔ NDLS • Offline PWA</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        <div class="clock-wrap">
+          <div id="ist-clock" class="clock">--:--:--</div>
+          <div id="ist-date" class="clock-date">IST</div>
+        </div>
+        <button type="button" id="theme-toggle" class="theme-btn" title="Switch Theme" aria-label="Switch Theme">◐</button>
+      </div>
+    </header>
+
+    <!-- Status + Install Banner -->
+    <div class="status-strip">
+      <span class="offline-pill"><span id="net-dot" class="dot"></span><span id="net-text">Ready Offline</span></span>
+      <button type="button" id="install-btn" class="btn btn-primary btn-sm hidden">Install App</button>
+      <span id="ios-hint" class="muted hidden">iPhone: Share → Add to Home Screen</span>
+    </div>
+
+    <!-- Tabs -->
+    <nav class="card tabs" role="tablist" aria-label="Sections">
+      <button type="button" data-tab="timer" class="tab-btn active">Timer</button>
+      <button type="button" data-tab="calc" class="tab-btn">Calculator</button>
+      <button type="button" data-tab="passengers" class="tab-btn">Passengers</button>
+      <button type="button" data-tab="checklist" class="tab-btn">Checklist</button>
+    </nav>
+
+    <!-- TAB 1: TIMER -->
+    <section id="panel-timer" class="panel active">
+      <div id="saved-trip-card" class="card highlight stack-sm hidden"></div>
+
+      <div class="card stack-md">
+        <div class="row-between">
+          <div>
+            <h2 class="h2">AC Tatkal Window</h2>
+            <div class="muted">3A • 3E • 2A • CC • EC — 10:00 AM IST</div>
+          </div>
+          <span id="ac-status" class="badge">--</span>
+        </div>
+        <div class="row-between" style="align-items:baseline;">
+          <div id="ac-countdown" class="countdown">--:--:--</div>
+          <span id="ac-label" class="muted">next opening</span>
+        </div>
+        <div class="progress-track"><div id="ac-progress" class="progress-fill" style="width:0%"></div></div>
+      </div>
+
+      <div class="card stack-md">
+        <div class="row-between">
+          <div>
+            <h2 class="h2">Sleeper / Non-AC Window</h2>
+            <div class="muted">SL • 2S — 11:00 AM IST</div>
+          </div>
+          <span id="sl-status" class="badge">--</span>
+        </div>
+        <div class="row-between" style="align-items:baseline;">
+          <div id="sl-countdown" class="countdown">--:--:--</div>
+          <span id="sl-label" class="muted">next opening</span>
+        </div>
+        <div class="progress-track"><div id="sl-progress" class="progress-fill accent" style="width:0%"></div></div>
+      </div>
+
+      <div class="card stack-md">
+        <div class="row-between">
+          <div class="min-w-0">
+            <div style="font-weight:700;font-size:14px;">Sound & Vibration Alert</div>
+            <div class="muted">5 min, 1 min aur exact 10/11 AM par beep</div>
+          </div>
+          <button type="button" id="alert-toggle" class="toggle" aria-pressed="false" aria-label="Toggle Alerts">
+            <span class="toggle-knob"></span>
+          </button>
+        </div>
+        <div class="grid-2">
+          <button type="button" id="test-alert-btn" class="btn">Test Beep</button>
+          <a href="https://www.irctc.co.in/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open IRCTC ↗</a>
+        </div>
+      </div>
+
+      <div class="notice">
+        <strong>100% Safe & Official Companion:</strong> Ye automated bot nahi hai — koi password, Aadhaar, OTP ya payment details store nahi karta aur CAPTCHA bypass nahi karta. Booking hamesha official IRCTC app/website par hoti hai.
+      </div>
+    </section>
+
+    <!-- TAB 2: CALCULATOR -->
+    <section id="panel-calc" class="panel">
+      <div class="card stack-lg">
+        <h2 class="h2">Tatkal Window & Fare Calculator</h2>
+
+        <div>
+          <label class="field-label" for="train-select">Train chunein (SSM → Delhi)</label>
+          <select id="train-select"></select>
+        </div>
+
+        <div id="custom-train-fields" class="stack-md hidden">
+          <div>
+            <label class="field-label" for="custom-name">Train No. / Name</label>
+            <input id="custom-name" type="text" placeholder="e.g. 12381 Poorva Exp" />
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="custom-offset">Origin se Day</label>
+              <select id="custom-offset">
+                <option value="0">Day 1 (Same day)</option>
+                <option value="1" selected>Day 2 (+1 din pehle)</option>
+                <option value="2">Day 3 (+2 din pehle)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="custom-fare">Base Fare (₹)</label>
+              <input id="custom-fare" type="number" min="0" value="500" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="journey-date">Boarding Date (SSM se chalne ki date)</label>
+          <input id="journey-date" type="date" />
+        </div>
+
+        <div>
+          <span class="field-label">Class chunein</span>
+          <div id="class-pills" class="grid-4"></div>
+        </div>
+      </div>
+
+      <div id="calc-result" class="card stack-md"></div>
+    </section>
+
+    <!-- TAB 3: PASSENGERS -->
+    <section id="panel-passengers" class="panel">
+      <div class="card stack-md">
+        <div class="row-between">
+          <div>
+            <h2 class="h2">Saved Passengers (Max 4)</h2>
+            <div class="muted">One-tap copy — IRCTC Master List ke liye</div>
+          </div>
+          <span id="pax-count" class="badge mono">0 / 4</span>
+        </div>
+
+        <div id="passenger-list" class="stack-md"></div>
+
+        <hr class="divider" />
+
+        <form id="passenger-form" class="stack-md">
+          <div id="pax-form-title" class="muted" style="font-weight:700;">Naya passenger add karein</div>
+          <input type="hidden" id="pax-edit-id" value="" />
+          <input id="pax-name" type="text" required maxlength="32" placeholder="Full Name (exact ID ke mutabik)" />
+          <div class="grid-2">
+            <input id="pax-age" type="number" required min="1" max="125" placeholder="Age" />
+            <select id="pax-gender">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Transgender">Transgender</option>
+            </select>
+          </div>
+          <select id="pax-berth">
+            <option value="No Preference">Berth: No Preference</option>
+            <option value="Lower">Lower</option>
+            <option value="Middle">Middle</option>
+            <option value="Upper">Upper</option>
+            <option value="Side Lower">Side Lower</option>
+            <option value="Side Upper">Side Upper</option>
+          </select>
+          <div class="grid-2">
+            <button type="submit" id="pax-submit-btn" class="btn btn-primary btn-block">Save Passenger</button>
+            <button type="button" id="pax-cancel-btn" class="btn btn-block hidden">Cancel</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="notice">
+        <strong>Privacy Tip:</strong> Ye data sirf aapke phone mein (<code>localStorage</code>) save hota hai. Kripya apna Aadhaar number, password, OTP ya UPI/card details yahan save na karein.
+      </div>
+    </section>
+
+    <!-- TAB 4: CHECKLIST -->
+    <section id="panel-checklist" class="panel">
+      <div class="card stack-md">
+        <div class="row-between">
+          <div>
+            <h2 class="h2">Fast-Booking Checklist</h2>
+            <div class="muted">Booking se 10 minute pehle tick kar lein</div>
+          </div>
+          <span id="check-progress-text" class="badge mono">0/7</span>
+        </div>
+        <div class="progress-track"><div id="check-progress-bar" class="progress-fill success" style="width:0%"></div></div>
+        <div id="checklist-items" class="stack-sm"></div>
+        <button type="button" id="reset-check-btn" class="btn btn-block">Reset Checklist</button>
+      </div>
+
+      <div class="card">
+        <h3 class="h2">Zaroori Tatkal Rules</h3>
+        <ul class="rules-list">
+          <li><strong>Timings:</strong> AC classes <strong>10:00 AM IST</strong>, Non-AC (SL/2S) <strong>11:00 AM IST</strong> (origin departure se 1 din pehle).</li>
+          <li><strong>Aadhaar Mandatory:</strong> Online Tatkal ke liye IRCTC account Aadhaar verified aur <strong>Aadhaar-based OTP</strong> mandatory hai.</li>
+          <li><strong>Agents Block:</strong> Authorised agents pehle 30 minute (10:00–10:30 AM / 11:00–11:30 AM) book nahi kar sakte.</li>
+          <li><strong>Max Passengers:</strong> Ek Tatkal PNR par maximum <strong>4 passengers</strong> allowed hain.</li>
+          <li><strong>No Refund:</strong> Confirmed Tatkal ticket cancel karne par koi refund nahi milta.</li>
+          <li><strong>First AC (1A):</strong> Tatkal quota 1A mein available nahi hota.</li>
+        </ul>
+      </div>
+
+      <a href="https://www.irctc.co.in/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-block btn-lg">
+        Launch Official IRCTC Website ↗
+      </a>
+    </section>
+  </div>
+
+  <!-- Fixed Bottom Bar -->
+  <div class="bottom-bar">
+    <div class="bottom-inner">
+      <div class="min-w-0">
+        <div class="muted truncate">Next Window</div>
+        <div id="bottom-next" class="mono truncate" style="font-size:13px;font-weight:800;">Loading…</div>
+      </div>
+      <a href="https://www.irctc.co.in/" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex-shrink:0;">
+        Book on IRCTC ↗
+      </a>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEYS = {
+        passengers: 'tatkal_helper_passengers_v1',
+        checklist: 'tatkal_helper_checklist_v1',
+        alerts: 'tatkal_helper_alerts_v1',
+        savedTrip: 'tatkal_helper_saved_trip_v1',
+        theme: 'tatkal_helper_theme_v1'
+      };
+
+      const TRAINS = [
+        {
+          id: '12397',
+          name: '12397 Mahabodhi Express',
+          from: 'SSM', to: 'NDLS', dep: '15:28', arr: '04:10', dur: '12h 42m',
+          origin: 'GAYA', originOffset: 0,
+          originDays: [0, 1, 2, 3, 4, 5, 6],
+          runLabel: 'Daily (origin same day)',
+          fares: { SL: 505, '3E': 1200, '3A': 1290, '2A': 1810, CC: null, '2S': null, '1A': 3020 }
+        },
+        {
+          id: '12801',
+          name: '12801 Purushottam SF',
+          from: 'SSM', to: 'ANVT', dep: '14:58', arr: '03:50', dur: '12h 52m',
+          origin: 'PURI', originOffset: 1,
+          originDays: [0, 1, 2, 3, 4, 5, 6],
+          runLabel: 'Daily (origin 1 din pehle)',
+          fares: { SL: 500, '3E': 1195, '3A': 1280, '2A': 1795, CC: null, '2S': null, '1A': 2995 }
+        },
+        {
+          id: '13051',
+          name: '13051 Netaji Express',
+          from: 'SSM', to: 'DLI', dep: '06:29', arr: '20:55', dur: '14h 26m',
+          origin: 'HWH', originOffset: 1,
+          originDays: [0, 1, 2, 3, 4, 5, 6],
+          runLabel: 'Daily (origin 1 din pehle)',
+          fares: { SL: 475, '3E': null, '3A': 1245, '2A': 1765, CC: null, '2S': null, '1A': 2940 }
+        },
+        {
+          id: '12875',
+          name: '12875 Neelachal SF Exp',
+          from: 'SSM', to: 'ANVT', dep: '04:36', arr: '21:20', dur: '16h 44m',
+          origin: 'PURI', originOffset: 1,
+          originDays: [0, 2, 5],
+          runLabel: 'Origin: Sun, Tue, Fri (SSM: Mon, Wed, Sat)',
+          fares: { SL: 515, '3E': 1225, '3A': 1315, '2A': 1850, CC: null, '2S': null, '1A': 3085 }
+        },
+        {
+          id: '12371',
+          name: '12371 HWH–BKN SF Exp',
+          from: 'SSM', to: 'DLI', dep: '16:10', arr: '09:50', dur: '17h 40m',
+          origin: 'HWH', originOffset: 0,
+          originDays: [1],
+          runLabel: 'Weekly: Monday only',
+          fares: { SL: 510, '3E': null, '3A': 1305, '2A': 1835, CC: null, '2S': null, '1A': 3065 }
+        },
+        {
+          id: 'custom',
+          name: 'Custom Train (Any Route)',
+          from: '—', to: '—', dep: '—', arr: '—', dur: '—',
+          origin: 'Custom', originOffset: 1,
+          originDays: [0, 1, 2, 3, 4, 5, 6],
+          runLabel: 'Apni marzi ki train enter karein',
+          fares: {}
+        }
+      ];
+
+      const CLASSES = [
+        { code: 'SL', label: 'Sleeper', isAC: false, pct: 0.30, min: 100, max: 200 },
+        { code: '3E', label: '3AC Eco', isAC: true, pct: 0.30, min: 300, max: 400 },
+        { code: '3A', label: 'AC 3-Tier', isAC: true, pct: 0.30, min: 300, max: 400 },
+        { code: '2A', label: 'AC 2-Tier', isAC: true, pct: 0.30, min: 400, max: 500 },
+        { code: 'CC', label: 'Chair Car', isAC: true, pct: 0.30, min: 125, max: 225 },
+        { code: '2S', label: '2nd Sit', isAC: false, pct: 0.10, min: 10, max: 15 },
+        { code: '1A', label: 'First AC', isAC: true, noTatkal: true }
+      ];
+
+      const CHECKLIST = [
+        { id: 'aadhaar_link', text: 'IRCTC account Aadhaar se linked & verified hai' },
+        { id: 'otp_phone', text: 'Aadhaar-linked OTP wala mobile haath mein hai' },
+        { id: 'master_list', text: 'IRCTC Master List mein passenger details saved hain' },
+        { id: 'upi_ready', text: 'UPI / IRCTC iPay app ready & sufficient balance hai' },
+        { id: 'early_login', text: 'Window se 3–4 minute pehle login kar liya hai' },
+        { id: 'quota_set', text: 'Route, date, train & TATKAL quota selected hai' },
+        { id: 'id_proof', text: 'Original ID proof (Aadhaar/PAN/Voter ID/DL) ready hai' }
+      ];
+
+      const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function saveJSON(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+
+      // Theme toggle
+      const savedTheme = loadJSON(STORAGE_KEYS.theme, 'auto');
+      function applyTheme(t) {
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.setAttribute('data-theme', t);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      }
+      applyTheme(savedTheme);
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme');
+        const next = cur === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        saveJSON(STORAGE_KEYS.theme, next);
+      });
+
+      // PWA Service Worker & Install Prompt
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      let deferredPrompt = null;
+      const installBtn = document.getElementById('install-btn');
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installBtn.classList.remove('hidden');
+      });
+      installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('App installed on Home Screen!');
+        }
+        deferredPrompt = null;
+        installBtn.classList.add('hidden');
+      });
+      window.addEventListener('appinstalled', () => {
+        installBtn.classList.add('hidden');
+        showToast('Tatkal Helper installed!');
+      });
+
+      // Show iOS Add to Home Screen hint if Safari iOS not standalone
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isIOS && !isStandalone) {
+        document.getElementById('ios-hint').classList.remove('hidden');
+      }
+
+      // Online / offline indicator
+      function updateNetStatus() {
+        const online = navigator.onLine;
+        const dot = document.getElementById('net-dot');
+        const text = document.getElementById('net-text');
+        dot.classList.toggle('off', !online);
+        text.textContent = online ? 'Ready Offline' : 'Offline Mode';
+      }
+      window.addEventListener('online', updateNetStatus);
+      window.addEventListener('offline', updateNetStatus);
+      updateNetStatus();
+
+      // State
+      let selectedClass = 'SL';
+      let alertsEnabled = loadJSON(STORAGE_KEYS.alerts, false);
+      let firedAlerts = {};
+      let passengers = loadJSON(STORAGE_KEYS.passengers, [
+        { id: 'p_init', name: 'Amit Singh', age: '', gender: 'Male', berth: 'No Preference' }
+      ]);
+      let checklistState = loadJSON(STORAGE_KEYS.checklist, {});
+      let savedTrip = loadJSON(STORAGE_KEYS.savedTrip, null);
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, ch => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Copied: ' + label)).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied: ' + label);
+        } catch (e) {
+          showToast('Copy failed');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function playAlertBeep(repeat = 2) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          for (let i = 0; i < repeat; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = i % 2 === 0 ? 880 : 1046;
+            gain.gain.value = 0.14;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            const t = ctx.currentTime + i * 0.22;
+            osc.start(t);
+            osc.stop(t + 0.16);
+          }
+        } catch (e) {}
+        if (navigator.vibrate) {
+          try { navigator.vibrate([180, 90, 180]); } catch (e) {}
+        }
+      }
+
+      // IST helpers (UTC+05:30)
+      function getISTNowParts() {
+        const nowMs = Date.now();
+        const d = new Date(nowMs + 5.5 * 3600 * 1000);
+        return {
+          nowMs,
+          year: d.getUTCFullYear(),
+          month: d.getUTCMonth(),
+          day: d.getUTCDate(),
+          weekday: d.getUTCDay(),
+          hour: d.getUTCHours(),
+          minute: d.getUTCMinutes(),
+          second: d.getUTCSeconds()
+        };
+      }
+      function istToUtcMs(y, m, d, hh, mm, ss = 0) {
+        return Date.UTC(y, m, d, hh, mm, ss) - 5.5 * 3600 * 1000;
+      }
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function formatCountdown(ms) {
+        const total = Math.max(0, Math.floor(ms / 1000));
+        return `${pad2(Math.floor(total / 3600))}:${pad2(Math.floor((total % 3600) / 60))}:${pad2(total % 60)}`;
+      }
+      function formatDateUTC(y, m, d) {
+        const dt = new Date(Date.UTC(y, m, d));
+        return `${DAY_NAMES[dt.getUTCDay()]}, ${d} ${MONTH_NAMES[m]} ${y}`;
+      }
+      function dateInputStringIST(addDays = 0) {
+        const p = getISTNowParts();
+        const dt = new Date(Date.UTC(p.year, p.month, p.day + addDays));
+        return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+      }
+      function parseDateInput(str) {
+        if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+        const [y, m, d] = str.split('-').map(Number);
+        return { y, m: m - 1, d };
+      }
+
+      // Tabs
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const panels = document.querySelectorAll('.panel');
+      function switchTab(name) {
+        tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+        panels.forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+      }
+      tabBtns.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+      // Alerts
+      const alertBtn = document.getElementById('alert-toggle');
+      function renderAlertToggle() {
+        alertBtn.setAttribute('aria-pressed', alertsEnabled ? 'true' : 'false');
+      }
+      alertBtn.addEventListener('click', () => {
+        alertsEnabled = !alertsEnabled;
+        saveJSON(STORAGE_KEYS.alerts, alertsEnabled);
+        renderAlertToggle();
+        if (alertsEnabled) {
+          playAlertBeep(1);
+          showToast('Alerts ON (5m, 1m & opening)');
+        } else {
+          showToast('Alerts OFF');
+        }
+      });
+      document.getElementById('test-alert-btn').addEventListener('click', () => {
+        playAlertBeep(2);
+        showToast('Test beep played');
+      });
+      renderAlertToggle();
+
+      // Saved Trip
+      function renderSavedTrip() {
+        const el = document.getElementById('saved-trip-card');
+        if (!savedTrip) {
+          el.classList.add('hidden');
+          return;
+        }
+        const diff = savedTrip.openUtcMs - Date.now();
+        const statusText = diff <= -30 * 60 * 1000
+          ? 'Window passed'
+          : diff <= 0
+            ? 'OPEN NOW — Book fast!'
+            : `Opens in ${formatCountdown(diff)}`;
+
+        el.classList.remove('hidden');
+        el.innerHTML = `
+          <div class="row-start">
+            <div class="min-w-0">
+              <div style="font-size:12px;font-weight:700;color:var(--primary);">Pinned Target Train</div>
+              <div style="font-size:14px;font-weight:800;" class="truncate">${escapeHtml(savedTrip.trainName)} (${escapeHtml(savedTrip.cls)})</div>
+              <div class="muted">Journey: ${escapeHtml(savedTrip.journeyLabel)} • Opens: ${escapeHtml(savedTrip.openLabel)}</div>
+            </div>
+            <button type="button" id="clear-saved-trip" class="btn btn-sm">Remove</button>
+          </div>
+          <div class="row-between" style="border-top:1px solid var(--border);padding-top:6px;">
+            <span class="mono" style="font-size:14px;font-weight:800;">${escapeHtml(statusText)}</span>
+            <span style="font-size:12px;font-weight:700;">Est. ${savedTrip.estTotal ? '₹' + savedTrip.estTotal : '—'}</span>
+          </div>
+        `;
+        document.getElementById('clear-saved-trip').addEventListener('click', () => {
+          savedTrip = null;
+          saveJSON(STORAGE_KEYS.savedTrip, null);
+          renderSavedTrip();
+          showToast('Pinned train removed');
+        });
+      }
+
+      // Countdown update
+      function updateWindow(prefix, hour, p) {
+        const todayOpenMs = istToUtcMs(p.year, p.month, p.day, hour, 0, 0);
+        const todayEndMs = todayOpenMs + 30 * 60 * 1000;
+        const tomorrowOpenMs = istToUtcMs(p.year, p.month, p.day + 1, hour, 0, 0);
+        const nowMs = p.nowMs;
+
+        const statusEl = document.getElementById(prefix + '-status');
+        const countEl = document.getElementById(prefix + '-countdown');
+        const labelEl = document.getElementById(prefix + '-label');
+        const progEl = document.getElementById(prefix + '-progress');
+
+        let targetMs = todayOpenMs;
+        let pct = 0;
+
+        if (nowMs >= todayOpenMs && nowMs < todayEndMs) {
+          statusEl.textContent = '● OPEN NOW';
+          statusEl.style.color = 'var(--success)';
+          statusEl.style.borderColor = 'var(--success)';
+          statusEl.classList.add('pulse');
+          countEl.textContent = formatCountdown(todayEndMs - nowMs);
+          labelEl.textContent = 'peak left (30m)';
+          pct = 100;
+        } else {
+          statusEl.classList.remove('pulse');
+          if (nowMs < todayOpenMs) {
+            targetMs = todayOpenMs;
+            statusEl.textContent = 'TODAY';
+            statusEl.style.color = 'var(--primary)';
+            statusEl.style.borderColor = 'var(--primary)';
+            labelEl.textContent = `today ${pad2(hour)}:00 IST`;
+          } else {
+            targetMs = tomorrowOpenMs;
+            statusEl.textContent = 'TOMORROW';
+            statusEl.style.color = 'var(--muted)';
+            statusEl.style.borderColor = 'var(--border)';
+            labelEl.textContent = `tomorrow ${pad2(hour)}:00 IST`;
+          }
+          const remain = targetMs - nowMs;
+          countEl.textContent = formatCountdown(remain);
+          pct = Math.max(2, Math.min(100, ((86400000 - remain) / 86400000) * 100));
+
+          if (alertsEnabled) {
+            const keyBase = `${prefix}_${targetMs}`;
+            const sec = Math.floor(remain / 1000);
+            if (sec === 300 && !firedAlerts[keyBase + '_5m']) {
+              firedAlerts[keyBase + '_5m'] = true;
+              playAlertBeep(2);
+              showToast(`${prefix.toUpperCase()} Tatkal in 5 min!`);
+            } else if (sec === 60 && !firedAlerts[keyBase + '_1m']) {
+              firedAlerts[keyBase + '_1m'] = true;
+              playAlertBeep(3);
+              showToast(`${prefix.toUpperCase()} Tatkal in 1 min!`);
+            } else if (sec === 0 && !firedAlerts[keyBase + '_0m']) {
+              firedAlerts[keyBase + '_0m'] = true;
+              playAlertBeep(4);
+              showToast(`${prefix.toUpperCase()} Tatkal OPEN NOW!`);
+            }
+          }
+        }
+        progEl.style.width = pct.toFixed(1) + '%';
+        return { remainMs: Math.max(0, targetMs - nowMs), isOpen: nowMs >= todayOpenMs && nowMs < todayEndMs };
+      }
+
+      function tick() {
+        const p = getISTNowParts();
+        document.getElementById('ist-clock').textContent = `${pad2(p.hour)}:${pad2(p.minute)}:${pad2(p.second)}`;
+        document.getElementById('ist-date').textContent = `${DAY_NAMES[p.weekday]}, ${p.day} ${MONTH_NAMES[p.month]} (IST)`;
+
+        const ac = updateWindow('ac', 10, p);
+        const sl = updateWindow('sl', 11, p);
+        const bottom = document.getElementById('bottom-next');
+        if (ac.isOpen) bottom.textContent = 'AC (10 AM) OPEN NOW';
+        else if (sl.isOpen) bottom.textContent = 'SL (11 AM) OPEN NOW';
+        else if (ac.remainMs <= sl.remainMs) bottom.textContent = `AC in ${formatCountdown(ac.remainMs)}`;
+        else bottom.textContent = `SL in ${formatCountdown(sl.remainMs)}`;
+
+        if (savedTrip) renderSavedTrip();
+      }
+
+      // Calculator
+      const trainSelect = document.getElementById('train-select');
+      TRAINS.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.id === 'custom' ? t.name : `${t.name} (${t.dep} → ${t.to})`;
+        trainSelect.appendChild(opt);
+      });
+      document.getElementById('journey-date').value = dateInputStringIST(1);
+
+      const classPills = document.getElementById('class-pills');
+      function renderClassPills() {
+        classPills.innerHTML = '';
+        CLASSES.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = c.code;
+          btn.className = 'pill' + (c.code === selectedClass ? ' active' : '');
+          btn.addEventListener('click', () => {
+            selectedClass = c.code;
+            renderClassPills();
+            renderCalc();
+          });
+          classPills.appendChild(btn);
+        });
+      }
+
+      function renderCalc() {
+        const train = TRAINS.find(t => t.id === trainSelect.value) || TRAINS[0];
+        const isCustom = train.id === 'custom';
+        document.getElementById('custom-train-fields').classList.toggle('hidden', !isCustom);
+
+        const dv = parseDateInput(document.getElementById('journey-date').value);
+        const cls = CLASSES.find(c => c.code === selectedClass) || CLASSES[0];
+        const el = document.getElementById('calc-result');
+        if (!dv) {
+          el.innerHTML = '<div class="muted">Valid boarding date select karein.</div>';
+          return;
+        }
+
+        const offset = isCustom ? Number(document.getElementById('custom-offset').value || 0) : train.originOffset;
+        const originDt = new Date(Date.UTC(dv.y, dv.m, dv.d - offset));
+        const openDt = new Date(Date.UTC(originDt.getUTCFullYear(), originDt.getUTCMonth(), originDt.getUTCDate() - 1));
+        const openHour = cls.isAC ? 10 : 11;
+        const openUtcMs = istToUtcMs(openDt.getUTCFullYear(), openDt.getUTCMonth(), openDt.getUTCDate(), openHour, 0, 0);
+        const diffMs = openUtcMs - Date.now();
+
+        const trainLabel = isCustom ? (document.getElementById('custom-name').value.trim() || 'Custom Train') : train.name;
+        const baseFare = isCustom ? Math.max(0, Number(document.getElementById('custom-fare').value || 0)) : (train.fares[cls.code] || null);
+
+        let warn = '';
+        if (!isCustom && train.originDays && !train.originDays.includes(originDt.getUTCDay())) {
+          warn = `Dhyan dein: ${escapeHtml(train.name)} shayad ${DAY_NAMES[originDt.getUTCDay()]} (${originDt.getUTCDate()} ${MONTH_NAMES[originDt.getUTCMonth()]}) ko origin se nahi chalti (${escapeHtml(train.runLabel)}). IRCTC par verify karein.`;
+        }
+
+        let tatkalCharge = 0;
+        let estTotal = null;
+        if (!cls.noTatkal && baseFare) {
+          tatkalCharge = Math.min(cls.max, Math.max(cls.min, Math.round(baseFare * cls.pct)));
+          estTotal = baseFare + tatkalCharge;
+        }
+
+        const badge = cls.noTatkal
+          ? { txt: 'No Tatkal in 1A', color: 'var(--error)' }
+          : diffMs <= -30 * 60 * 1000
+            ? { txt: 'Opening Passed', color: 'var(--warning)' }
+            : diffMs <= 0
+              ? { txt: 'OPEN NOW', color: 'var(--success)' }
+              : { txt: `In ${formatCountdown(diffMs)}`, color: 'var(--primary)' };
+
+        const journeyLabel = formatDateUTC(dv.y, dv.m, dv.d);
+        const originLabel = formatDateUTC(originDt.getUTCFullYear(), originDt.getUTCMonth(), originDt.getUTCDate());
+        const openLabel = `${formatDateUTC(openDt.getUTCFullYear(), openDt.getUTCMonth(), openDt.getUTCDate())} • ${pad2(openHour)}:00 IST`;
+
+        el.innerHTML = `
+          <div class="row-start">
+            <div class="min-w-0">
+              <div class="muted">${escapeHtml(trainLabel)} • ${escapeHtml(cls.code)} (${escapeHtml(cls.label)})</div>
+              <div style="font-size:14px;font-weight:800;margin-top:2px;">${escapeHtml(openLabel)}</div>
+            </div>
+            <span class="badge" style="color:${badge.color};border-color:${badge.color};">${badge.txt}</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="mini-box">
+              <div class="muted">Origin Departure</div>
+              <div style="font-weight:700;margin-top:2px;">${escapeHtml(originLabel)}</div>
+              <div class="muted" style="margin-top:2px;">Station: ${escapeHtml(train.origin)}</div>
+            </div>
+            <div class="mini-box">
+              <div class="muted">Boarding (SSM)</div>
+              <div style="font-weight:700;margin-top:2px;">${escapeHtml(journeyLabel)}</div>
+              <div class="muted" style="margin-top:2px;">${isCustom ? 'Custom time' : `${train.dep} → ${train.to} (${train.arr})`}</div>
+            </div>
+          </div>
+
+          ${warn ? `<div class="notice notice-warn">${warn}</div>` : ''}
+
+          ${cls.noTatkal
+            ? `<div class="notice notice-err">First AC (1A) mein Tatkal quota available nahi hota. 2A ya 3A select karein.</div>`
+            : `<div class="mini-box stack-sm">
+                <div class="row-between"><span class="muted">Approx Regular Fare</span><span class="mono">${baseFare ? '₹' + baseFare : 'N/A'}</span></div>
+                <div class="row-between"><span class="muted">Tatkal Charge (${Math.round(cls.pct * 100)}%, ₹${cls.min}–₹${cls.max})</span><span class="mono">${baseFare ? '+₹' + tatkalCharge : '₹' + cls.min + '–₹' + cls.max}</span></div>
+                <div class="row-between" style="border-top:1px solid var(--border);padding-top:6px;font-size:14px;font-weight:800;"><span>Est. Total (1 Pax)</span><span class="mono">${estTotal ? '₹' + estTotal : 'Check IRCTC'}</span></div>
+                <div class="muted">*Estimate only — IRCTC fees/GST & live fare alag ho sakta hai.</div>
+              </div>`
+          }
+
+          ${diffMs <= -30 * 60 * 1000 && !cls.noTatkal
+            ? `<div class="muted">Is date ka Tatkal window nikal chuka hai — IRCTC par bachi hui seats, Premium Tatkal ya chart ke baad <strong>Current Booking</strong> check karein.</div>`
+            : ''
+          }
+
+          <div class="grid-2">
+            <button type="button" id="save-target-btn" class="btn btn-primary" ${cls.noTatkal ? 'disabled' : ''}>Pin to Timer</button>
+            <button type="button" id="copy-summary-btn" class="btn">Copy Summary</button>
+          </div>
+        `;
+
+        document.getElementById('save-target-btn').addEventListener('click', () => {
+          savedTrip = { trainName: trainLabel, cls: cls.code, journeyLabel, openLabel, openUtcMs, estTotal };
+          saveJSON(STORAGE_KEYS.savedTrip, savedTrip);
+          renderSavedTrip();
+          switchTab('timer');
+          showToast('Pinned to Timer!');
+        });
+
+        document.getElementById('copy-summary-btn').addEventListener('click', () => {
+          const paxNames = passengers.map(p => p.name).filter(Boolean).join(', ') || '—';
+          const txt = [
+            `Train: ${trainLabel}`,
+            `Class: ${cls.code} (${cls.label})`,
+            `Journey Date: ${journeyLabel}`,
+            `Tatkal Opens: ${openLabel}`,
+            `Passenger: ${paxNames}`,
+            estTotal ? `Est. Fare: ₹${estTotal} (+ fees)` : ''
+          ].filter(Boolean).join('\n');
+          copyText(txt, 'Trip summary');
+        });
+      }
+
+      trainSelect.addEventListener('change', renderCalc);
+      document.getElementById('journey-date').addEventListener('change', renderCalc);
+      document.getElementById('custom-name').addEventListener('input', renderCalc);
+      document.getElementById('custom-offset').addEventListener('change', renderCalc);
+      document.getElementById('custom-fare').addEventListener('input', renderCalc);
+
+      // Passengers
+      function renderPassengers() {
+        const list = document.getElementById('passenger-list');
+        document.getElementById('pax-count').textContent = `${passengers.length} / 4`;
+        if (!passengers.length) {
+          list.innerHTML = '<div class="muted">Koi passenger saved nahi hai. Niche form se add karein.</div>';
+          return;
+        }
+        list.innerHTML = passengers.map(p => `
+          <div class="pax-card">
+            <div class="row-start">
+              <div class="min-w-0">
+                <div class="pax-name truncate">${escapeHtml(p.name)}</div>
+                <div class="muted">Age: ${p.age ? escapeHtml(p.age) : '<em>add age</em>'} • ${escapeHtml(p.gender)} • ${escapeHtml(p.berth)}</div>
+              </div>
+              <button type="button" data-copy-name="${escapeHtml(p.name)}" class="btn btn-primary btn-sm pax-copy">Copy Name</button>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" data-copy-all="${escapeHtml(p.id)}" class="btn btn-sm flex-1 pax-copy-all">Copy Details</button>
+              <button type="button" data-edit="${escapeHtml(p.id)}" class="btn btn-sm pax-edit">Edit</button>
+              <button type="button" data-del="${escapeHtml(p.id)}" class="btn btn-sm btn-danger pax-del">Delete</button>
+            </div>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('.pax-copy').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copyName, b.dataset.copyName)));
+        list.querySelectorAll('.pax-copy-all').forEach(b => b.addEventListener('click', () => {
+          const p = passengers.find(x => x.id === b.dataset.copyAll);
+          if (p) copyText(`${p.name} | Age: ${p.age || '-'} | ${p.gender} | Berth: ${p.berth}`, 'Passenger details');
+        }));
+        list.querySelectorAll('.pax-edit').forEach(b => b.addEventListener('click', () => {
+          const p = passengers.find(x => x.id === b.dataset.edit);
+          if (!p) return;
+          document.getElementById('pax-edit-id').value = p.id;
+          document.getElementById('pax-name').value = p.name;
+          document.getElementById('pax-age').value = p.age;
+          document.getElementById('pax-gender').value = p.gender;
+          document.getElementById('pax-berth').value = p.berth;
+          document.getElementById('pax-form-title').textContent = 'Passenger edit karein';
+          document.getElementById('pax-submit-btn').textContent = 'Update Passenger';
+          document.getElementById('pax-cancel-btn').classList.remove('hidden');
+          document.getElementById('pax-name').focus();
+        }));
+        list.querySelectorAll('.pax-del').forEach(b => b.addEventListener('click', () => {
+          passengers = passengers.filter(x => x.id !== b.dataset.del);
+          saveJSON(STORAGE_KEYS.passengers, passengers);
+          renderPassengers();
+          showToast('Passenger deleted');
+        }));
+      }
+
+      function resetPaxForm() {
+        document.getElementById('pax-edit-id').value = '';
+        document.getElementById('pax-name').value = '';
+        document.getElementById('pax-age').value = '';
+        document.getElementById('pax-gender').value = 'Male';
+        document.getElementById('pax-berth').value = 'No Preference';
+        document.getElementById('pax-form-title').textContent = 'Naya passenger add karein';
+        document.getElementById('pax-submit-btn').textContent = 'Save Passenger';
+        document.getElementById('pax-cancel-btn').classList.add('hidden');
+      }
+      document.getElementById('pax-cancel-btn').addEventListener('click', resetPaxForm);
+      document.getElementById('passenger-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = document.getElementById('pax-edit-id').value;
+        const name = document.getElementById('pax-name').value.trim();
+        const age = document.getElementById('pax-age').value.trim();
+        const gender = document.getElementById('pax-gender').value;
+        const berth = document.getElementById('pax-berth').value;
+        if (!name || !age) return;
+        if (editId) {
+          passengers = passengers.map(p => p.id === editId ? { ...p, name, age, gender, berth } : p);
+          showToast('Passenger updated');
+        } else {
+          if (passengers.length >= 4) {
+            showToast('Max 4 passengers allowed');
+            return;
+          }
+          passengers.push({ id: 'p_' + Date.now(), name, age, gender, berth });
+          showToast('Passenger saved');
+        }
+        saveJSON(STORAGE_KEYS.passengers, passengers);
+        resetPaxForm();
+        renderPassengers();
+      });
+
+      // Checklist
+      function renderChecklist() {
+        const box = document.getElementById('checklist-items');
+        let done = 0;
+        box.innerHTML = CHECKLIST.map(item => {
+          const checked = Boolean(checklistState[item.id]);
+          if (checked) done++;
+          return `
+            <label class="check-item ${checked ? 'done' : ''}">
+              <input type="checkbox" data-cid="${item.id}" ${checked ? 'checked' : ''} />
+              <span style="font-size:12px;">${escapeHtml(item.text)}</span>
+            </label>
+          `;
+        }).join('');
+        document.getElementById('check-progress-text').textContent = `${done}/${CHECKLIST.length}`;
+        document.getElementById('check-progress-bar').style.width = `${Math.round((done / CHECKLIST.length) * 100)}%`;
+        box.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            checklistState[cb.dataset.cid] = cb.checked;
+            saveJSON(STORAGE_KEYS.checklist, checklistState);
+            renderChecklist();
+          });
+        });
+      }
+      document.getElementById('reset-check-btn').addEventListener('click', () => {
+        checklistState = {};
+        saveJSON(STORAGE_KEYS.checklist, checklistState);
+        renderChecklist();
+        showToast('Checklist reset');
+      });
+
+      // Init
+      renderClassPills();
+      renderCalc();
+      renderPassengers();
+      renderChecklist();
+      renderSavedTrip();
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>
